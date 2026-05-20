@@ -1,0 +1,3 @@
+## 2025-02-18 - [Optimization Pattern: Replacing nested loops in chart data aggregation logic]
+**Learning:** Replacing nested loops in chart data aggregation logic with a single-pass iteration using hash maps reduces complexity from O(N*M) to O(N). Fast string slicing on ISO dates is much faster than instantiating a new Date object within a loop.
+**Action:** Always consider using hash maps for grouping and aggregating data when iterating over large datasets, instead of using `.filter().map()` chains with nested `.forEach()` loops. Use `substring` for fast date extraction from ISO strings instead of creating full Date objects when you only need the 'YYYY-MM-DD' prefix.
