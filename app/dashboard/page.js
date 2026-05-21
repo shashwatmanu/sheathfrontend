@@ -125,13 +125,18 @@ const HeroSparkles = React.memo(() => (
   </div>
 ));
 
+const TPA_ERROR_REGEX = /column|missing|auto-detect failed/i;
+const FILTER_ERROR_REGEX = /filter|hidden/i;
+const AUTH_ERROR_REGEX = /unauthorized|token|401|login/i;
+const FILE_ERROR_REGEX = /extension|format|xlsx|csv/i;
+const SYSTEM_ERROR_REGEX = /unhashable|internal|500/i;
+
 const categorizeError = (errorMsg) => {
   if (!errorMsg) return null;
-  const lowercaseError = errorMsg.toLowerCase();
   
   // TPA Column Mismatches / Auto-detect failures
-  if (lowercaseError.includes("column") || lowercaseError.includes("missing") || lowercaseError.includes("auto-detect failed")) {
-    const isAutoDetect = lowercaseError.includes("auto-detect");
+  if (TPA_ERROR_REGEX.test(errorMsg)) {
+    const isAutoDetect = /auto-detect/i.test(errorMsg);
     return {
       type: "User Input Error",
       title: isAutoDetect ? "TPA Auto-detect Failed" : "Column Mismatch",
@@ -146,7 +151,7 @@ const categorizeError = (errorMsg) => {
   }
   
   // Filter issues
-  if (lowercaseError.includes("filter") || lowercaseError.includes("hidden")) {
+  if (FILTER_ERROR_REGEX.test(errorMsg)) {
     return {
       type: "User Input Error",
       title: "Active Filters Detected",
@@ -158,7 +163,7 @@ const categorizeError = (errorMsg) => {
   }
   
   // Authentication/Session
-  if (lowercaseError.includes("unauthorized") || lowercaseError.includes("token") || lowercaseError.includes("401") || lowercaseError.includes("login")) {
+  if (AUTH_ERROR_REGEX.test(errorMsg)) {
     return {
       type: "Authentication Error",
       title: "Session Expired",
@@ -171,7 +176,7 @@ const categorizeError = (errorMsg) => {
   }
 
   // File type issues
-  if (lowercaseError.includes("extension") || lowercaseError.includes("format") || lowercaseError.includes("xlsx") || lowercaseError.includes("csv")) {
+  if (FILE_ERROR_REGEX.test(errorMsg)) {
     return {
       type: "User Input Error",
       title: "Invalid File Format",
@@ -183,7 +188,7 @@ const categorizeError = (errorMsg) => {
   }
 
   // Generic System Errors
-  if (lowercaseError.includes("unhashable") || lowercaseError.includes("internal") || lowercaseError.includes("500")) {
+  if (SYSTEM_ERROR_REGEX.test(errorMsg)) {
     return {
       type: "System Error",
       title: "Internal Processing Error",
