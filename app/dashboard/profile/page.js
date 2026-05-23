@@ -120,18 +120,31 @@ export default function ProfilePage() {
         const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
 
         // Build stacked chart data: one object per day
-        const chartData = last7Days.map(date => {
-          const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
+        const countsByDateAndUser = {};
+
+        last7Days.forEach(date => {
+          countsByDateAndUser[date] = { date };
+          usernames.forEach(username => {
+            countsByDateAndUser[date][username] = 0;
           });
-          return dayData;
         });
+
+        // Single pass through recentData
+        recentData.forEach(recon => {
+          if (!recon.created_at) return;
+          // Fast path: slice string if it looks like ISO string, else fallback
+          const dateStr = recon.created_at;
+          const reconDate = typeof dateStr === 'string' && dateStr.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(dateStr)
+            ? dateStr.substring(0, 10)
+            : new Date(recon.created_at).toISOString().substring(0, 10);
+
+          if (countsByDateAndUser[reconDate]) {
+            const username = recon.username || 'Unknown';
+            countsByDateAndUser[reconDate][username]++;
+          }
+        });
+
+        const chartData = last7Days.map(date => countsByDateAndUser[date]);
 
         console.log("[Profile] Stacked chart data:", chartData);
         setAdminChartData(chartData);
