@@ -1,0 +1,3 @@
+## 2024-05-24 - Optimizing Admin Chart Data Processing in Dashboard Profile
+**Learning:** Re-instantiating `Date` objects and running nested loops to count items dynamically drastically degrades performance, especially in components like dashboard/profile where chart data generation can process 10k+ rows. In `app/dashboard/profile/page.js`, calculating admin stats loops over the entire fetched dataset and maps days via nested iteration of `$O(N \times M)$` where N is days and M is row entries.
+**Action:** Extract nested loops into a single-pass iteration with string slicing (e.g., `date.substring(0, 10)`) as a fast path to group entries by day into an intermediate hash map before re-mapping. Include a regex format fallback for robustness.
