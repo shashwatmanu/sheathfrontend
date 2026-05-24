@@ -103,32 +103,51 @@ export default function ProfilePage() {
 
         // Calculate last 7 days
         const today = new Date();
+        const last7DaysMap = new Map();
         const last7Days = Array.from({ length: 7 }, (_, i) => {
           const date = new Date(today);
           date.setDate(date.getDate() - (6 - i));
-          return date.toISOString().split('T')[0];
+          const dateStr = date.toISOString().split('T')[0];
+          last7DaysMap.set(dateStr, true);
+          return dateStr;
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
-        });
+        // ⚡ Bolt: Single-pass optimization for chart aggregation
+        // Extracted nested loops into a single-pass iteration using Map counts
+        // Uses string slicing (substring) as a fast path instead of `new Date()`
+        const countsByDay = new Map();
+        last7Days.forEach(date => countsByDay.set(date, {}));
+        const usernamesSet = new Set();
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        for (let i = 0; i < data.length; i++) {
+          const recon = data[i];
+          if (!recon.created_at) continue;
 
-        // Build stacked chart data: one object per day
+          let reconDate;
+          const dateVal = recon.created_at;
+
+          // Fast path: string slicing for ISO format
+          if (typeof dateVal === 'string' && dateVal.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(dateVal)) {
+            reconDate = dateVal.substring(0, 10);
+          } else {
+            reconDate = new Date(dateVal).toISOString().split('T')[0];
+          }
+
+          if (last7DaysMap.has(reconDate)) {
+            const username = recon.username || 'Unknown';
+            usernamesSet.add(username);
+
+            const dayCounts = countsByDay.get(reconDate);
+            dayCounts[username] = (dayCounts[username] || 0) + 1;
+          }
+        }
+
+        const usernames = Array.from(usernamesSet);
         const chartData = last7Days.map(date => {
           const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
+          const dayCounts = countsByDay.get(date);
+          usernames.forEach(username => {
+            dayData[username] = dayCounts[username] || 0;
           });
           return dayData;
         });
