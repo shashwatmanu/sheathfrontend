@@ -109,26 +109,40 @@ export default function ProfilePage() {
           return date.toISOString().split('T')[0];
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
+        // Optimize: Use single-pass hash map aggregation instead of nested loops
+        const last7DaysSet = new Set(last7Days);
+        const countsByDateAndUser = {};
+        const uniqueUsernames = new Set();
+
+        const parseDateStr = (dateStr) => {
+          if (typeof dateStr === 'string' && dateStr.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
+            return dateStr.substring(0, 10);
+          }
+          return new Date(dateStr).toISOString().split('T')[0];
+        };
+
+        data.forEach(recon => {
+          if (!recon.created_at) return;
+
+          const reconDate = parseDateStr(recon.created_at);
+          if (last7DaysSet.has(reconDate)) {
+            const username = recon.username || 'Unknown';
+            uniqueUsernames.add(username);
+
+            if (!countsByDateAndUser[reconDate]) {
+              countsByDateAndUser[reconDate] = {};
+            }
+            countsByDateAndUser[reconDate][username] = (countsByDateAndUser[reconDate][username] || 0) + 1;
+          }
         });
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        const usernames = [...uniqueUsernames];
 
-        // Build stacked chart data: one object per day
+        // Build stacked chart data
         const chartData = last7Days.map(date => {
           const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
+          usernames.forEach(username => {
+            dayData[username] = countsByDateAndUser[date]?.[username] || 0;
           });
           return dayData;
         });
