@@ -116,18 +116,47 @@ export default function ProfilePage() {
           return last7Days.includes(reconDate);
         });
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        // Get unique usernames and aggregate data in a single pass O(N)
+        const dateRegex = /^\d{4}-\d{2}-\d{2}/;
+        const aggregationMap = {};
+        const usernameSet = new Set();
 
-        // Build stacked chart data: one object per day
+        // Initialize aggregation map with last 7 days
+        last7Days.forEach(date => {
+          aggregationMap[date] = { date };
+        });
+
+        // Single pass over recent data
+        recentData.forEach(recon => {
+          let reconDate;
+          if (typeof recon.created_at === 'string' && dateRegex.test(recon.created_at)) {
+            // Fast path: String slicing avoids heavy Date allocation
+            reconDate = recon.created_at.substring(0, 10);
+          } else {
+            // Fallback for non-standard formats
+            reconDate = new Date(recon.created_at).toISOString().split('T')[0];
+          }
+
+          if (aggregationMap[reconDate]) {
+            const username = recon.username || 'Unknown';
+            usernameSet.add(username);
+
+            if (aggregationMap[reconDate][username]) {
+              aggregationMap[reconDate][username]++;
+            } else {
+              aggregationMap[reconDate][username] = 1;
+            }
+          }
+        });
+
+        const usernames = [...usernameSet];
+
+        // Build final chart data array and ensure all usernames have a value for each day
         const chartData = last7Days.map(date => {
-          const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
+          const dayData = aggregationMap[date];
+          usernames.forEach(username => {
+            if (dayData[username] === undefined) {
+              dayData[username] = 0;
             }
           });
           return dayData;
