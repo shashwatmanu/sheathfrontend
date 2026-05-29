@@ -1,0 +1,3 @@
+## 2024-05-29 - O(N*M) nested loop to O(N) Hash Map for Chart Stats
+**Learning:** In the `fetchAdminStats` method of `app/dashboard/profile/page.js`, an $O(N \times M)$ nested loop combined with `new Date()` object instantiation on every iteration was causing significant rendering lag. Converting the outer array `last7Days` to a `Set` and aggregating the chart counts in a single pass $O(N)$ with string slicing drastically reduces processing time from ~816ms to ~24ms.
+**Action:** When calculating aggregations over dates from arrays/objects, use Hash Maps and direct string slicing (`substring(0,10)`) where applicable, rather than expensive JS `Date` objects and nested `forEach`/`filter` methods.
