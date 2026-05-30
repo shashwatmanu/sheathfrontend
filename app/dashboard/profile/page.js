@@ -119,16 +119,29 @@ export default function ProfilePage() {
         // Get unique usernames
         const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
 
+        // Bolt: Optimize chart data aggregation by pre-calculating counts into a hash map
+        // Time complexity reduced from O(N * M) to O(N + M) by avoiding nested iteration.
+        // Also replaces new Date() with fast string slicing for parsing ISO strings, significantly
+        // reducing memory allocation and CPU overhead in the inner loop.
+        const dateUserCounts = {};
+        recentData.forEach(recon => {
+          if (!recon.created_at) return;
+          // Use string slicing as fast path for ISO string parsing, fallback to Date object if needed
+          const dateStr = typeof recon.created_at === 'string' && recon.created_at.length >= 10
+            ? recon.created_at.substring(0, 10)
+            : new Date(recon.created_at).toISOString().split('T')[0];
+
+          const username = recon.username || 'Unknown';
+
+          if (!dateUserCounts[dateStr]) dateUserCounts[dateStr] = {};
+          dateUserCounts[dateStr][username] = (dateUserCounts[dateStr][username] || 0) + 1;
+        });
+
         // Build stacked chart data: one object per day
         const chartData = last7Days.map(date => {
           const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
+          usernames.forEach(username => {
+            dayData[username] = dateUserCounts[date]?.[username] || 0;
           });
           return dayData;
         });

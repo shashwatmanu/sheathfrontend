@@ -1,0 +1,3 @@
+## 2024-05-30 - Optimize nested loops and new Date() overhead in UI Aggregations
+**Learning:** In chart data aggregation, using `.map()` with nested `.forEach()` loops causes severe CPU overhead `O(N * M)`. Additionally, constructing `new Date()` within such loops to parse ISO strings adds massive memory and computational overhead.
+**Action:** Replace nested loops with a single-pass hash map pre-calculation `O(N + M)`. Replace `new Date()` inside high-frequency loops with direct string slicing (`.substring(0, 10)`) when processing predictable ISO date strings, providing a fast path while keeping a robust fallback.
