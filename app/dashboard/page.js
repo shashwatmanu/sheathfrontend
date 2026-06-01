@@ -125,13 +125,24 @@ const HeroSparkles = React.memo(() => (
   </div>
 ));
 
+// ⚡ Bolt: Define Regular Expressions outside the function to avoid redundant instantiation.
+// Replacing multiple String.prototype.includes() with a single RegExp.test() improves performance
+// by reducing string allocations and substring matching overhead.
+const ERROR_PATTERNS = {
+  column: /column|missing|auto-detect failed/i,
+  autoDetect: /auto-detect/i,
+  filter: /filter|hidden/i,
+  auth: /unauthorized|token|401|login/i,
+  fileFormat: /extension|format|xlsx|csv/i,
+  system: /unhashable|internal|500/i
+};
+
 const categorizeError = (errorMsg) => {
   if (!errorMsg) return null;
-  const lowercaseError = errorMsg.toLowerCase();
   
   // TPA Column Mismatches / Auto-detect failures
-  if (lowercaseError.includes("column") || lowercaseError.includes("missing") || lowercaseError.includes("auto-detect failed")) {
-    const isAutoDetect = lowercaseError.includes("auto-detect");
+  if (ERROR_PATTERNS.column.test(errorMsg)) {
+    const isAutoDetect = ERROR_PATTERNS.autoDetect.test(errorMsg);
     return {
       type: "User Input Error",
       title: isAutoDetect ? "TPA Auto-detect Failed" : "Column Mismatch",
@@ -146,7 +157,7 @@ const categorizeError = (errorMsg) => {
   }
   
   // Filter issues
-  if (lowercaseError.includes("filter") || lowercaseError.includes("hidden")) {
+  if (ERROR_PATTERNS.filter.test(errorMsg)) {
     return {
       type: "User Input Error",
       title: "Active Filters Detected",
@@ -158,7 +169,7 @@ const categorizeError = (errorMsg) => {
   }
   
   // Authentication/Session
-  if (lowercaseError.includes("unauthorized") || lowercaseError.includes("token") || lowercaseError.includes("401") || lowercaseError.includes("login")) {
+  if (ERROR_PATTERNS.auth.test(errorMsg)) {
     return {
       type: "Authentication Error",
       title: "Session Expired",
@@ -171,7 +182,7 @@ const categorizeError = (errorMsg) => {
   }
 
   // File type issues
-  if (lowercaseError.includes("extension") || lowercaseError.includes("format") || lowercaseError.includes("xlsx") || lowercaseError.includes("csv")) {
+  if (ERROR_PATTERNS.fileFormat.test(errorMsg)) {
     return {
       type: "User Input Error",
       title: "Invalid File Format",
@@ -183,7 +194,7 @@ const categorizeError = (errorMsg) => {
   }
 
   // Generic System Errors
-  if (lowercaseError.includes("unhashable") || lowercaseError.includes("internal") || lowercaseError.includes("500")) {
+  if (ERROR_PATTERNS.system.test(errorMsg)) {
     return {
       type: "System Error",
       title: "Internal Processing Error",
