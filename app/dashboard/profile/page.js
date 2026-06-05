@@ -101,33 +101,56 @@ export default function ProfilePage() {
         const data = await response.json();
         console.log("[Profile] Admin reconciliations fetched:", data.length);
 
-        // Calculate last 7 days
+        // Optimization: Single-pass hash map for chart data aggregation instead of nested loops
         const today = new Date();
         const last7Days = Array.from({ length: 7 }, (_, i) => {
           const date = new Date(today);
           date.setDate(date.getDate() - (6 - i));
-          return date.toISOString().split('T')[0];
+          return date.toISOString().substring(0, 10);
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
+        const last7DaysSet = new Set(last7Days);
+        const dayCounts = {};
+        const usernamesSet = new Set();
+
+        last7Days.forEach(date => {
+          dayCounts[date] = { date };
         });
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        // Single pass over data
+        data.forEach(recon => {
+          if (!recon.created_at) return;
 
-        // Build stacked chart data: one object per day
+          let reconDate;
+          if (typeof recon.created_at === 'string' && recon.created_at.length >= 10) {
+            // Fast path string slice
+            reconDate = recon.created_at.substring(0, 10);
+          } else {
+            // Fallback for valid Date strings
+            const d = new Date(recon.created_at);
+            if (Number.isNaN(d.getTime())) return;
+            reconDate = d.toISOString().substring(0, 10);
+          }
+
+          if (last7DaysSet.has(reconDate)) {
+            const username = recon.username || 'Unknown';
+            usernamesSet.add(username);
+
+            if (dayCounts[reconDate][username] === undefined) {
+              dayCounts[reconDate][username] = 0;
+            }
+            dayCounts[reconDate][username]++;
+          }
+        });
+
+        const usernames = Array.from(usernamesSet);
+
+        // Fill remaining empty counts with 0
         const chartData = last7Days.map(date => {
-          const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
+          const dayData = dayCounts[date];
+          usernames.forEach(username => {
+            if (dayData[username] === undefined) {
+              dayData[username] = 0;
             }
           });
           return dayData;
