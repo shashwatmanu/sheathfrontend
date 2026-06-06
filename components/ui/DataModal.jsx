@@ -41,23 +41,28 @@ const DataModal = ({ open, onClose, data, columns, filename, darkMode }) => {
 
     // Apply sorting
     if (sortColumn) {
-      result.sort((a, b) => {
-        const aVal = String(a[sortColumn] || '');
-        const bVal = String(b[sortColumn] || '');
-        
-        // Try numeric sort first
-        const aNum = parseFloat(aVal.replace(/,/g, ''));
-        const bNum = parseFloat(bVal.replace(/,/g, ''));
-        
-        if (!isNaN(aNum) && !isNaN(bNum)) {
-          return sortDirection === 'asc' ? aNum - bNum : bNum - aNum;
-        }
-        
-        // Fallback to string sort
-        return sortDirection === 'asc' 
-          ? aVal.localeCompare(bVal)
-          : bVal.localeCompare(aVal);
+      // ⚡ Bolt: Use Schwartzian Transform to optimize sorting by pre-calculating numeric values
+      // Reduces complexity of expensive regex parsing from O(N log N) to O(N)
+      const mapped = result.map(item => {
+        const val = String(item[sortColumn] || '');
+        const num = parseFloat(val.replace(/,/g, ''));
+        return {
+          item,
+          val,
+          num: isNaN(num) ? null : num
+        };
       });
+
+      mapped.sort((a, b) => {
+        if (a.num !== null && b.num !== null) {
+          return sortDirection === 'asc' ? a.num - b.num : b.num - a.num;
+        }
+        return sortDirection === 'asc' 
+          ? a.val.localeCompare(b.val)
+          : b.val.localeCompare(a.val);
+      });
+
+      result = mapped.map(x => x.item);
     }
 
     return result;
