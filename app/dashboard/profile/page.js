@@ -116,19 +116,32 @@ export default function ProfilePage() {
           return last7Days.includes(reconDate);
         });
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        // Optimize chart data aggregation: O(N) single-pass hash map
+        const countsByDate = {};
+        const usernameSet = new Set();
+
+        recentData.forEach(recon => {
+          // Fast path for ISO date parsing
+          const reconDate = typeof recon.created_at === 'string' && recon.created_at.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(recon.created_at)
+            ? recon.created_at.substring(0, 10)
+            : new Date(recon.created_at).toISOString().substring(0, 10);
+
+          const username = recon.username || 'Unknown';
+          usernameSet.add(username);
+
+          if (!countsByDate[reconDate]) {
+            countsByDate[reconDate] = {};
+          }
+          countsByDate[reconDate][username] = (countsByDate[reconDate][username] || 0) + 1;
+        });
+
+        const usernames = [...usernameSet];
 
         // Build stacked chart data: one object per day
         const chartData = last7Days.map(date => {
           const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
+          usernames.forEach(username => {
+            dayData[username] = countsByDate[date]?.[username] || 0;
           });
           return dayData;
         });

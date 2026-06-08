@@ -1,0 +1,3 @@
+## 2024-06-05 - Optimize nested chart data aggregation loops
+**Learning:** Combining O(N) array iterations inside an O(M) loop for chart data preparation on the frontend causes significant CPU overhead, especially as the number of aggregated data points or dates increases (O(M * N) complexity). Additionally, repeated instantiation of `Date` objects inside the loop exacerbates the bottleneck.
+**Action:** Replace nested aggregation loops with a single-pass O(N) hash map to count and group items, and utilize fast path string slicing for valid ISO date strings instead of instantiating `Date` objects during iterations.
