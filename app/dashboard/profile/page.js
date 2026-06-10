@@ -109,29 +109,46 @@ export default function ProfilePage() {
           return date.toISOString().split('T')[0];
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
-        });
+        // Filter to last 7 days and extract dates without mutating original objects (O(N) pass)
+        const recentData = data.reduce((acc, recon) => {
+          if (!recon.created_at) return acc;
+
+          let reconDate;
+          // Fast path for ISO strings to avoid expensive Date instantiation
+          if (typeof recon.created_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(recon.created_at)) {
+            reconDate = recon.created_at.substring(0, 10);
+          } else {
+            const d = new Date(recon.created_at);
+            if (Number.isNaN(d.getTime())) return acc;
+            reconDate = d.toISOString().split('T')[0];
+          }
+
+          if (last7Days.includes(reconDate)) {
+            acc.push({ ...recon, _parsedDate: reconDate });
+          }
+          return acc;
+        }, []);
 
         // Get unique usernames
         const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
 
-        // Build stacked chart data: one object per day
-        const chartData = last7Days.map(date => {
-          const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
-          });
-          return dayData;
+        // Build stacked chart data: Initialize hash map for O(1) lookups
+        const countsByDate = {};
+        last7Days.forEach(date => {
+          countsByDate[date] = { date };
+          usernames.forEach(username => { countsByDate[date][username] = 0; });
         });
+
+        // Single-pass aggregation
+        recentData.forEach(recon => {
+          const username = recon.username || 'Unknown';
+          if (countsByDate[recon._parsedDate]) {
+            countsByDate[recon._parsedDate][username]++;
+          }
+        });
+
+        // Convert hash map back to array in the order of last7Days
+        const chartData = last7Days.map(date => countsByDate[date]);
 
         console.log("[Profile] Stacked chart data:", chartData);
         setAdminChartData(chartData);
