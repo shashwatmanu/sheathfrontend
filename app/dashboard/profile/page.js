@@ -106,28 +106,47 @@ export default function ProfilePage() {
         const last7Days = Array.from({ length: 7 }, (_, i) => {
           const date = new Date(today);
           date.setDate(date.getDate() - (6 - i));
-          return date.toISOString().split('T')[0];
+          return date.toISOString().substring(0, 10);
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
+        // ⚡ Bolt: Optimize chart data aggregation with O(N) hash map and string slicing
+        // 1. Use a Set for O(1) lookups instead of Array.includes()
+        const last7DaysSet = new Set(last7Days);
+
+        // 2. Single pass to filter, extract usernames, and map counts
+        const countsByDate = {};
+        last7Days.forEach(date => {
+          countsByDate[date] = { date };
         });
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        const uniqueUsernames = new Set();
 
-        // Build stacked chart data: one object per day
+        data.forEach(recon => {
+          if (!recon.created_at) return;
+          const dateStr = recon.created_at;
+          // Avoid expensive Date instantiation for ISO strings
+          const reconDate = typeof dateStr === 'string' && dateStr.length >= 10
+            ? dateStr.substring(0, 10)
+            : new Date(dateStr).toISOString().substring(0, 10);
+
+          if (last7DaysSet.has(reconDate)) {
+            const username = recon.username || 'Unknown';
+            uniqueUsernames.add(username);
+
+            if (countsByDate[reconDate][username] === undefined) {
+              countsByDate[reconDate][username] = 0;
+            }
+            countsByDate[reconDate][username]++;
+          }
+        });
+
+        // 3. Ensure all dates have all usernames initialized to 0 if they don't exist
+        const usernames = Array.from(uniqueUsernames);
         const chartData = last7Days.map(date => {
-          const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
+          const dayData = countsByDate[date];
+          usernames.forEach(username => {
+            if (dayData[username] === undefined) {
+              dayData[username] = 0;
             }
           });
           return dayData;
