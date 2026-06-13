@@ -1,0 +1,3 @@
+## 2024-06-13 - [Optimize Chart Data Aggregation]
+**Learning:** Replacing nested loops in chart data aggregation logic with a single-pass iteration to pre-calculate counts into a hash map before mapping the final dataset reduces complexity from O(N * M) to O(N + M). Using `new Date()` inside loops is highly expensive; fast string slicing (`.substring(0, 10)`) for valid ISO date strings avoids high memory allocation and CPU overhead.
+**Action:** Identify expensive chart mapping components and apply the O(N) hash map + string slicing Schwartzian transform technique to pre-calculate values in a single pass. Ensure a valid fallback exists when string slicing fails to maintain robustness.
