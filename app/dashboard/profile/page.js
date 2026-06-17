@@ -119,17 +119,31 @@ export default function ProfilePage() {
         // Get unique usernames
         const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
 
+        // ⚡ Bolt: Optimize chart data aggregation from O(N*M) to O(N+M)
+        const countsByDateAndUser = {};
+        const isoDateRegex = /^\d{4}-\d{2}-\d{2}/;
+        recentData.forEach(recon => {
+          if (!recon.created_at) return;
+          const match = String(recon.created_at).match(isoDateRegex);
+          const reconDate = match ? match[0] : new Date(recon.created_at).toISOString().substring(0, 10);
+
+          if (!countsByDateAndUser[reconDate]) countsByDateAndUser[reconDate] = {};
+          const username = recon.username || 'Unknown';
+          countsByDateAndUser[reconDate][username] = (countsByDateAndUser[reconDate][username] || 0) + 1;
+        });
+
         // Build stacked chart data: one object per day
         const chartData = last7Days.map(date => {
           const dayData = { date };
           usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
-          });
+          const dayCounts = countsByDateAndUser[date];
+          if (dayCounts) {
+            Object.keys(dayCounts).forEach(username => {
+              if (dayData[username] !== undefined) {
+                dayData[username] = dayCounts[username];
+              }
+            });
+          }
           return dayData;
         });
 
