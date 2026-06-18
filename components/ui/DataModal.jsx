@@ -41,23 +41,22 @@ const DataModal = ({ open, onClose, data, columns, filename, darkMode }) => {
 
     // Apply sorting
     if (sortColumn) {
-      result.sort((a, b) => {
-        const aVal = String(a[sortColumn] || '');
-        const bVal = String(b[sortColumn] || '');
-        
-        // Try numeric sort first
-        const aNum = parseFloat(aVal.replace(/,/g, ''));
-        const bNum = parseFloat(bVal.replace(/,/g, ''));
-        
-        if (!isNaN(aNum) && !isNaN(bNum)) {
-          return sortDirection === 'asc' ? aNum - bNum : bNum - aNum;
+      result = result.map(row => {
+        const val = String(row[sortColumn] || '');
+        const numVal = parseFloat(val.replace(/,/g, ''));
+        return {
+          row,
+          val,
+          numVal: Number.isNaN(numVal) ? null : numVal
+        };
+      }).sort((a, b) => {
+        if (a.numVal !== null && b.numVal !== null) {
+          return sortDirection === 'asc' ? a.numVal - b.numVal : b.numVal - a.numVal;
         }
-        
-        // Fallback to string sort
         return sortDirection === 'asc' 
-          ? aVal.localeCompare(bVal)
-          : bVal.localeCompare(aVal);
-      });
+          ? a.val.localeCompare(b.val)
+          : b.val.localeCompare(a.val);
+      }).map(item => item.row);
     }
 
     return result;
