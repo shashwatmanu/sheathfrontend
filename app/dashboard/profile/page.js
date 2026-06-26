@@ -12,6 +12,17 @@ import Typography from "@mui/material/Typography";
 import { useDarkMode } from "../../../lib/dark-mode-context";
 import Lottie from "lottie-react";
 
+// Optimization: Cache Intl.DateTimeFormat to avoid instantiation overhead in render loops
+const dateFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true
+});
+
 export default function ProfilePage() {
   const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "";
   const router = useRouter();
@@ -314,15 +325,8 @@ export default function ProfilePage() {
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
-    return date.toLocaleString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
+    if (Number.isNaN(date.getTime())) return dateString;
+    return dateFormatter.format(date);
   };
 
   return (
