@@ -109,25 +109,41 @@ export default function ProfilePage() {
           return date.toISOString().split('T')[0];
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
+        // Pre-build the chart data structure (hash map by date)
+        const dayMap = {};
+        last7Days.forEach(date => {
+          dayMap[date] = { date };
         });
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        // Single pass over the data
+        const uniqueUsers = new Set();
 
-        // Build stacked chart data: one object per day
+        data.forEach(recon => {
+          if (!recon.created_at) return;
+
+          // Optimized date parsing (assuming ISO string format YYYY-MM-DD...)
+          let reconDate;
+          if (typeof recon.created_at === 'string' && recon.created_at.length >= 10 && recon.created_at[4] === '-') {
+             reconDate = recon.created_at.substring(0, 10);
+          } else {
+             reconDate = new Date(recon.created_at).toISOString().substring(0, 10);
+          }
+
+          if (dayMap[reconDate]) {
+            const username = recon.username || 'Unknown';
+            uniqueUsers.add(username);
+            dayMap[reconDate][username] = (dayMap[reconDate][username] || 0) + 1;
+          }
+        });
+
+        const usernames = Array.from(uniqueUsers);
+
+        // Ensure all objects have all users (even if 0) for the stacked chart
         const chartData = last7Days.map(date => {
-          const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
+          const dayData = dayMap[date];
+          usernames.forEach(user => {
+            if (dayData[user] === undefined) {
+              dayData[user] = 0;
             }
           });
           return dayData;
