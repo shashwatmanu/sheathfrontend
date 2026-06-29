@@ -13,6 +13,15 @@ import {
   LineChart, Line
 } from 'recharts';
 
+// Cache DateTimeFormat instance to prevent high allocation overhead in loops
+const DATE_FORMATTER = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+
 const StatCard = ({ title, value, icon: Icon, trend, trendValue }) => (
   <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-300 group">
     <div className="flex justify-between items-start mb-4">
@@ -252,7 +261,7 @@ const ExecutiveSummary = () => {
                       </span>
                     </td>
                     <td className="py-3.5 text-sm font-semibold text-slate-600 dark:text-slate-400">
-                      {new Date(run.timestamp).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      {!Number.isNaN(new Date(run.timestamp).getTime()) ? DATE_FORMATTER.format(new Date(run.timestamp)) : 'Invalid Date'}
                     </td>
                     <td className="py-3.5 text-sm font-bold text-slate-700 dark:text-slate-300">
                       <div>{run.tpa_name || run.summary?.tpa_name || '—'}</div>

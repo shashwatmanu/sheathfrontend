@@ -7,6 +7,17 @@ import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import { X, Download, Eye, FileSpreadsheet } from "lucide-react";
 
+// Cache DateTimeFormat instance to prevent high allocation overhead in loops
+const DATE_FORMATTER = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+});
+
 const ReconciliationFilesModal = ({
     open,
     onClose,
@@ -40,15 +51,9 @@ const ReconciliationFilesModal = ({
 
     const formatDate = (timestamp) => {
         if (!timestamp) return "N/A";
-        return new Date(timestamp).toLocaleString('en-IN', {
-            timeZone: 'Asia/Kolkata',
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true
-        });
+        const date = new Date(timestamp);
+        if (Number.isNaN(date.getTime())) return "Invalid Date";
+        return DATE_FORMATTER.format(date);
     };
 
     // Helper function to get bank-specific styling
