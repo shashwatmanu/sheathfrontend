@@ -1,0 +1,3 @@
+## 2024-06-30 - [Performance] O(N+M) Data Aggregation
+**Learning:** In React components rendering charts (like the admin dashboard graph), filtering, unique checking, and looping data arrays inside a `.map` creates an O(N*M) nested loop pattern. Combined with slow inner-loop date instantiation (`new Date(created_at).toISOString().split('T')[0]`), this severely impacts render performance for large datasets.
+**Action:** Replace `Array.filter().map()` chains and nested `.forEach` loops with single-pass hash map accumulations (O(N+M)). Use robust fast-path string slicing for parsing static dates (e.g., `date.substring(0, 10)` instead of `new Date()`) inside large array loops.

@@ -109,29 +109,49 @@ export default function ProfilePage() {
           return date.toISOString().split('T')[0];
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
-        });
+        // Build stacked chart data: pre-calculate counts using a hash map
+        const dateMap = {};
+        const uniqueUsers = new Set();
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        for (let i = 0; i < last7Days.length; i++) {
+          dateMap[last7Days[i]] = { date: last7Days[i] };
+        }
 
-        // Build stacked chart data: one object per day
-        const chartData = last7Days.map(date => {
-          const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
+        // Single pass to filter data, extract unique usernames, and count
+        for (let i = 0; i < data.length; i++) {
+          const recon = data[i];
+          if (!recon.created_at) continue;
+
+          // Fast string slicing instead of slow Date instantiation
+          const reconDate = typeof recon.created_at === 'string' && recon.created_at.length >= 10
+              ? recon.created_at.substring(0, 10)
+              : new Date(recon.created_at).toISOString().substring(0, 10);
+
+          if (dateMap[reconDate]) {
               const username = recon.username || 'Unknown';
-              dayData[username]++;
+              uniqueUsers.add(username);
+
+              if (dateMap[reconDate][username] === undefined) {
+                  dateMap[reconDate][username] = 1;
+              } else {
+                  dateMap[reconDate][username]++;
+              }
+          }
+        }
+
+        const usernames = Array.from(uniqueUsers);
+
+        // Ensure all days have all usernames initialized to 0 if they don't exist
+        for (let i = 0; i < last7Days.length; i++) {
+            const date = last7Days[i];
+            for (let j = 0; j < usernames.length; j++) {
+                if (dateMap[date][usernames[j]] === undefined) {
+                    dateMap[date][usernames[j]] = 0;
+                }
             }
-          });
-          return dayData;
-        });
+        }
+
+        const chartData = last7Days.map(date => dateMap[date]);
 
         console.log("[Profile] Stacked chart data:", chartData);
         setAdminChartData(chartData);
