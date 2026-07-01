@@ -109,26 +109,34 @@ export default function ProfilePage() {
           return date.toISOString().split('T')[0];
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
+        // ⚡ Bolt Optimization: Use a single-pass hash map approach for aggregation
+        // avoiding O(N * M) nested loops and expensive Date instantiations.
+        const dateUserCounts = {};
+        last7Days.forEach(date => { dateUserCounts[date] = {}; });
+        const uniqueUsernames = new Set();
+
+        data.forEach(recon => {
+          if (!recon.created_at) return;
+
+          // Fast path for ISO string date parsing without instantiating Date objects
+          const reconDate = typeof recon.created_at === 'string' && recon.created_at.length >= 10
+            ? recon.created_at.substring(0, 10)
+            : new Date(recon.created_at).toISOString().split('T')[0];
+
+          if (dateUserCounts[reconDate]) {
+            const username = recon.username || 'Unknown';
+            dateUserCounts[reconDate][username] = (dateUserCounts[reconDate][username] || 0) + 1;
+            uniqueUsernames.add(username);
+          }
         });
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        const usernames = [...uniqueUsernames];
 
         // Build stacked chart data: one object per day
         const chartData = last7Days.map(date => {
           const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
+          usernames.forEach(username => {
+            dayData[username] = dateUserCounts[date][username] || 0;
           });
           return dayData;
         });
