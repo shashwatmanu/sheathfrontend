@@ -119,16 +119,29 @@ export default function ProfilePage() {
         // Get unique usernames
         const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
 
+        // Pre-calculate counts in a single pass
+        const countsByDateAndUser = {};
+        recentData.forEach(recon => {
+          if (!recon.created_at) return;
+          const reconDate = typeof recon.created_at === 'string' && recon.created_at.length >= 10
+            ? recon.created_at.substring(0, 10)
+            : new Date(recon.created_at).toISOString().split('T')[0];
+          const username = recon.username || 'Unknown';
+
+          if (!countsByDateAndUser[reconDate]) {
+            countsByDateAndUser[reconDate] = {};
+          }
+          if (!countsByDateAndUser[reconDate][username]) {
+            countsByDateAndUser[reconDate][username] = 0;
+          }
+          countsByDateAndUser[reconDate][username]++;
+        });
+
         // Build stacked chart data: one object per day
         const chartData = last7Days.map(date => {
           const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
+          usernames.forEach(username => {
+            dayData[username] = (countsByDateAndUser[date] && countsByDateAndUser[date][username]) || 0;
           });
           return dayData;
         });
