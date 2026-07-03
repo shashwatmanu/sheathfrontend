@@ -1,0 +1,3 @@
+## 2024-05-18 - [Optimization Pattern: Chart Data Aggregation]
+**Learning:** In React components like `app/dashboard/profile/page.js`, calculating chart data inside a `useEffect` using nested loops (`O(N * M)`) and repeatedly calling `new Date(string).toISOString().split('T')[0]` causes extreme overhead (~325ms for 10k items).
+**Action:** Replace nested loops with a single-pass `forEach` loop to pre-calculate counts in a hash map `dateUserCounts[date][username]`, and use robust string slicing (validated by regex) for date formatting `dateStr.substring(0, 10)` to avoid instantiating thousands of `Date` objects.
