@@ -109,27 +109,39 @@ export default function ProfilePage() {
           return date.toISOString().split('T')[0];
         });
 
-        // Filter to last 7 days
-        const recentData = data.filter(recon => {
-          if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-          return last7Days.includes(reconDate);
-        });
+        // Pre-calculate counts into a hash map for O(N) processing instead of O(N*M) nested loops
+        const last7DaysSet = new Set(last7Days);
+        const countsByDate = new Map();
+        last7Days.forEach(date => countsByDate.set(date, {}));
+        const uniqueUsers = new Set();
 
-        // Get unique usernames
-        const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
+        for (let i = 0; i < data.length; i++) {
+          const recon = data[i];
+          if (!recon.created_at) continue;
+
+          // Fast path string slicing for date parsing
+          const dateVal = recon.created_at;
+          const reconDate = typeof dateVal === 'string' && dateVal.length >= 10
+            ? dateVal.substring(0, 10)
+            : new Date(dateVal).toISOString().split('T')[0];
+
+          if (last7DaysSet.has(reconDate)) {
+            const username = recon.username || 'Unknown';
+            uniqueUsers.add(username);
+
+            const dayCounts = countsByDate.get(reconDate);
+            dayCounts[username] = (dayCounts[username] || 0) + 1;
+          }
+        }
+
+        const usernames = Array.from(uniqueUsers);
 
         // Build stacked chart data: one object per day
         const chartData = last7Days.map(date => {
           const dayData = { date };
-          usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
-            }
-          });
+          usernames.forEach(u => dayData[u] = 0);
+          const dayCounts = countsByDate.get(date);
+          Object.assign(dayData, dayCounts);
           return dayData;
         });
 
