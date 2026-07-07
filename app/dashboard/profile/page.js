@@ -112,24 +112,41 @@ export default function ProfilePage() {
         // Filter to last 7 days
         const recentData = data.filter(recon => {
           if (!recon.created_at) return false;
-          const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
+          const reconDate = typeof recon.created_at === 'string' && recon.created_at.length >= 10
+            ? recon.created_at.substring(0, 10)
+            : new Date(recon.created_at).toISOString().split('T')[0];
           return last7Days.includes(reconDate);
         });
 
         // Get unique usernames
         const usernames = [...new Set(recentData.map(r => r.username || 'Unknown'))];
 
+        // Pre-calculate counts in a hash map to avoid O(N*M) nested loop
+        const dateUserCounts = {};
+        recentData.forEach(recon => {
+          const reconDate = typeof recon.created_at === 'string' && recon.created_at.length >= 10
+            ? recon.created_at.substring(0, 10)
+            : new Date(recon.created_at).toISOString().split('T')[0];
+          if (!dateUserCounts[reconDate]) {
+            dateUserCounts[reconDate] = {};
+          }
+          const username = recon.username || 'Unknown';
+          dateUserCounts[reconDate][username] = (dateUserCounts[reconDate][username] || 0) + 1;
+        });
+
         // Build stacked chart data: one object per day
         const chartData = last7Days.map(date => {
           const dayData = { date };
           usernames.forEach(username => { dayData[username] = 0; });
-          recentData.forEach(recon => {
-            const reconDate = new Date(recon.created_at).toISOString().split('T')[0];
-            if (reconDate === date) {
-              const username = recon.username || 'Unknown';
-              dayData[username]++;
+
+          const countsForDate = dateUserCounts[date];
+          if (countsForDate) {
+            for (const username in countsForDate) {
+              if (dayData[username] !== undefined) {
+                dayData[username] = countsForDate[username];
+              }
             }
-          });
+          }
           return dayData;
         });
 
